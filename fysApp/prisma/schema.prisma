@@ -1,0 +1,107 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  Customer
+  Professional
+  Admin
+}
+
+enum VerificationStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+enum TicketStatus {
+  Pending
+  Active
+  Solved
+}
+
+enum ChatSender {
+  Customer
+  AI
+}
+
+model User {
+  id           Int                     @id @default(autoincrement())
+  email        String                  @unique
+  passwordHash String
+  role         Role                    @default(Customer)
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  profile      Profile?
+  credentials  ProfessionalCredential?
+  customerTickets     Ticket[]         @relation("CustomerTickets")
+  professionalTickets Ticket[]         @relation("ProfessionalTickets")
+  reviewedCredentials ProfessionalCredential[] @relation("AdminReviews")
+  historyChanges      TicketHistory[]
+}
+
+model Profile {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName   String
+  lastName    String
+  phoneNumber String?
+  address     String?
+  latitude    Float?
+  longitude   Float?
+}
+
+model ProfessionalCredential {
+  id           Int                @id @default(autoincrement())
+  userId       Int                @unique
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialties  String[]
+  licenseUrl   String
+  status       VerificationStatus @default(Pending)
+  reviewedBy   Int?
+  reviewer     User?              @relation("AdminReviews", fields: [reviewedBy], references: [id])
+  reviewedAt   DateTime?
+  updatedAt    DateTime           @updatedAt
+}
+
+model Ticket {
+  id                     Int             @id @default(autoincrement())
+  customerId             Int
+  customer               User            @relation("CustomerTickets", fields: [customerId], references: [id])
+  professionalId         Int?
+  professional           User?           @relation("ProfessionalTickets", fields: [professionalId], references: [id])
+  status                 TicketStatus    @default(Pending)
+  title                  String
+  description            String
+  isFlaggedMinor         Boolean         @default(false)
+  aiVerificationPassed   Boolean         @default(false)
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  history                TicketHistory[]
+  chatMessages           AiChatMessage[]
+}
+
+model TicketHistory {
+  id               Int          @id @default(autoincrement())
+  ticketId         Int
+  ticket           Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  statusChangedTo  TicketStatus
+  note             String?
+  changedBy        Int
+  user             User         @relation(fields: [changedBy], references: [id])
+  changedAt        DateTime     @default(now())
+}
+
+model AiChatMessage {
+  id          Int        @id @default(autoincrement())
+  ticketId    Int
+  ticket      Ticket     @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender      ChatSender
+  messageText String
+  createdAt   DateTime   @default(now())
+}
